@@ -78,12 +78,21 @@ async function prune(cache, m) {
 }
 
 /* ---------- files ---------- */
+/* a download that fails on the way is tried twice more before the page is told */
+async function load(url) {
+  for (let i = 0; ; i++) {
+    let r = null, err = null;
+    try { r = await fetch(url); } catch (x) { err = x; }
+    if (r && r.ok) return r;
+    if (i > 1 || (r ? r.status < 500 && r.status !== 429 : !self.navigator.onLine)) throw err || new TypeError('blob ' + r.status);
+    await new Promise(s => setTimeout(s, 400 * (i + 1)));
+  }
+}
 async function file(k, e) {
   const cache = await caches.open(BLOBS), url = BASE + 'b/' + e[0];
   let r = await cache.match(url);
   if (!r) {
-    r = await fetch(url);
-    if (!r.ok) throw new TypeError('blob ' + r.status);
+    r = await load(url);
     cache.put(url, r.clone()).catch(() => {});
   }
   const p = await open(k, await r.arrayBuffer(), e[0]), body = new Uint8Array(p, 0, e[1]);
