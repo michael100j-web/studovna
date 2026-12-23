@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Soukromá stránka</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#fbfaf7;--ink:#1b1a18;--mute:#6a665f;--line:#cfc9bd;--ac:#2f4a9e;--bad:#a12c22;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#171614;--ink:#ece9e2;--mute:#a39e94;--line:#4a4741;--ac:#93a8ea;--bad:#f0a093;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:17px/1.5 Georgia,"Times New Roman",serif;padding:24px}
+main{width:100%;max-width:380px}
+h1{font-size:30px;line-height:1.2;font-weight:400;margin:0 0 6px}
+p{margin:0 0 22px;color:var(--mute)}
+label{display:block;margin:0 0 6px}
+input[type=password],input[type=text]{width:100%;font:18px/1.3 Georgia,serif;color:inherit;background:transparent;border:0;border-bottom:1.5px solid var(--line);padding:8px 2px;border-radius:0;outline:0}
+input:focus{border-color:var(--ac)}
+.row{display:flex;align-items:flex-start;gap:9px;margin:16px 0 22px;color:var(--mute);font-size:15px;line-height:1.4}
+.row input{margin:3px 0 0;width:17px;height:17px;flex:none;accent-color:var(--ac)}
+.row label{margin:0}
+button{font:17px Georgia,serif;color:var(--bg);background:var(--ink);border:0;border-radius:3px;padding:11px 24px;min-height:44px;cursor:pointer}
+button.eye{float:right;background:none;color:var(--mute);padding:0;min-height:0;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+button:focus-visible,.row input:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+#msg{min-height:1.5em;margin:16px 0 0;color:var(--mute)}
+#msg.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>Soukromá stránka</h1>
+<p>Obsah je zašifrovaný. Odemkne ho heslo.</p>
+<form id="f" autocomplete="on">
+  <button type="button" class="eye" id="eye">Ukázat</button>
+  <label for="pw">Heslo</label>
+  <input type="text" name="username" value="studovna" autocomplete="username" hidden>
+  <input id="pw" type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+  <div class="row"><input type="checkbox" id="keep" checked><label for="keep">Zapamatovat v tomto prohlížeči. Bez toho se stránka po čtyřech hodinách zase zamkne.</label></div>
+  <button type="submit" id="go">Odemknout</button>
+</form>
+<div id="msg" role="status" aria-live="polite"></div>
+</main>
+<script>
+(async () => {
+'use strict';
+const BASE = '/studovna/', SALT = '2e7089aa7977f9a0c7111d758e902dc4', ROUNDS = +'600000';
+const $ = id => document.getElementById(id), msg = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
+$('eye').onclick = () => { const s = $('pw').type === 'password'; $('pw').type = s ? 'text' : 'password'; $('eye').textContent = s ? 'Skrýt' : 'Ukázat'; };
+const old = 'Tady stránku odemknout nejde. Otevři ji v běžném (ne anonymním) okně aktuálního Chromu, Edge, Firefoxu nebo Safari.';
+if (!window.isSecureContext || !crypto.subtle || !('serviceWorker' in navigator) || !window.DecompressionStream) { msg(old, true); $('go').disabled = true; return; }
+
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const r = indexedDB.open('studovna', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('k');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const d = r.result, t = d.transaction('k', mode), q = fn(t.objectStore('k')); t.oncomplete = () => { d.close(); res(q.result); }; t.onerror = t.onabort = () => { d.close(); rej(t.error); }; };
+});
+const enc = new TextEncoder(), salt = Uint8Array.from(SALT.match(/../g), h => parseInt(h, 16));
+async function derive(pw) {
+  const raw = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ROUNDS, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+async function fits(key) {
+  const r = await fetch(BASE + 'm', { cache: 'no-cache' });
+  if (!r.ok) throw new Error('net');
+  const b = await r.arrayBuffer();
+  try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12), additionalData: enc.encode('m') }, key, new Uint8Array(b, 12)); return true; }
+  catch (e) { return false; }
+}
+/* the worker takes over on the next load; a hash that is not the password stays, so deep links survive */
+const PW = /^[a-z]{5}(-[a-z]{5}){4}$/;
+let frag = ''; try { frag = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+async function enter() {
+  const n = +(sessionStorage.getItem('sv-try') || 0);
+  if (n >= 3) { sessionStorage.removeItem('sv-try'); msg('Odemčení se v tomto prohlížeči nepovedlo dokončit. Zavři ostatní karty s touto stránkou a zkus to znovu.', true); return; }
+  sessionStorage.setItem('sv-try', n + 1);
+  await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE, updateViaCache: 'none' });
+  await navigator.serviceWorker.ready;
+  if (PW.test(frag)) history.replaceState(null, '', location.pathname + location.search);
+  location.reload();
+}
+async function unlock(pw, keep) {
+  $('go').disabled = true; msg('Odemykám…');
+  try {
+    const key = await derive(pw.trim().toLowerCase());
+    if (!await fits(key)) { msg('Tohle heslo nesedí.', true); $('go').disabled = false; $('pw').select(); return; }
+    await idb('readwrite', s => s.put({ key, until: keep ? 0 : Date.now() + 4 * 3600e3 }, 'key'));
+    if (keep && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    sessionStorage.removeItem('sv-try');
+    await enter();
+  } catch (e) {
+    msg(e && e.message === 'net' || e instanceof TypeError ? 'Nejde se připojit. Zkus to za chvíli znovu.' : old, true); $('go').disabled = false;
+  }
+}
+$('f').addEventListener('submit', e => { e.preventDefault(); unlock($('pw').value, $('keep').checked); });
+
+if (PW.test(frag)) { await unlock(frag, true); return; }
+const v = await idb('readonly', s => s.get('key')).catch(() => null);
+if (v && v.key && !(v.until && Date.now() > v.until)) {
+  msg('Odemykám…');
+  try { if (await fits(v.key)) { await enter(); return; } await idb('readwrite', s => s.delete('key')); msg('Heslo se změnilo, zadej nové.'); }
+  catch (e) { msg('Nejde se připojit. Zkus to za chvíli znovu.', true); }
+}
+$('pw').focus();
+})();
+</script>
+</body>
+</html>
