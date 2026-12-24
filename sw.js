@@ -150,6 +150,16 @@ async function font(req) {
   return r;
 }
 
+/* all typefaces of the given style sheets, for pages that were never opened online: Latin with Czech letters, Greek */
+async function fonts(list) {
+  for (const u of list) {
+    if (!/^https:\/\/fonts\.googleapis\.com\//.test(u)) continue;
+    const css = await (await font(new Request(u))).text(), want = new Set();
+    for (const m of css.matchAll(/\/\* ([\w-]+) \*\/\s*@font-face\s*{[^}]*?url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)) if (/^(latin|latin-ext|greek|math|symbols)$/.test(m[1])) want.add(m[2]);
+    for (const f of want) await font(new Request(f)).catch(() => {});
+  }
+}
+
 self.addEventListener('install', e => e.waitUntil((async () => {
   await (await caches.open(SHELL)).put(BASE, await fetch(BASE, { cache: 'no-cache' }));
   await self.skipWaiting();
@@ -157,6 +167,7 @@ self.addEventListener('install', e => e.waitUntil((async () => {
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', e => {
   if (e.data === 'lock') e.waitUntil(lock().then(() => e.ports[0] && e.ports[0].postMessage('ok')));
+  if (e.data && e.data.fonts) e.waitUntil(fonts(e.data.fonts).then(() => e.ports[0] && e.ports[0].postMessage('ok'), () => e.ports[0] && e.ports[0].postMessage('failed')));
 });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
@@ -165,5 +176,6 @@ self.addEventListener('fetch', e => {
   if (!u.pathname.startsWith(BASE)) return;
   const p = decodeURIComponent(u.pathname.slice(BASE.length));
   if (p === 'sw.js' || p === 'm' || p.startsWith('b/')) return;
+  if (/^(app\.webmanifest|icon-\d+\.png)$/.test(p)) { e.respondWith(fetch(r).catch(() => caches.match(r.url).then(x => x || Response.error()))); return; }
   e.respondWith(serve(r, p));
 });

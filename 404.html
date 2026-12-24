@@ -7,6 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Soukromá stránka</title>
 <link rel="icon" href="data:,">
+
 <style>
 :root{--bg:#fbfaf7;--ink:#1b1a18;--mute:#6a665f;--line:#cfc9bd;--ac:#2f4a9e;--bad:#a12c22;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#171614;--ink:#ece9e2;--mute:#a39e94;--line:#4a4741;--ac:#93a8ea;--bad:#f0a093;color-scheme:dark}}
@@ -47,6 +48,7 @@ button:disabled{opacity:.55;cursor:default}
 (async () => {
 'use strict';
 const BASE = '/studovna/', SALT = '2e7089aa7977f9a0c7111d758e902dc4', ROUNDS = +'600000';
+document.head.insertAdjacentHTML('beforeend', `<link rel="manifest" href="${BASE}app.webmanifest"><link rel="apple-touch-icon" href="${BASE}icon-192.png">`);
 const $ = id => document.getElementById(id), msg = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
 $('eye').onclick = () => { const s = $('pw').type === 'password'; $('pw').type = s ? 'text' : 'password'; $('eye').textContent = s ? 'Skrýt' : 'Ukázat'; };
 const old = 'Tady stránku odemknout nejde. Otevři ji v běžném (ne anonymním) okně aktuálního Chromu, Edge, Firefoxu nebo Safari.';
