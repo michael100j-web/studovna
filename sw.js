@@ -8,7 +8,7 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=
   json: 'application/json; charset=utf-8', svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg',
   mp3: 'audio/mpeg', woff2: 'font/woff2', md: 'text/plain; charset=utf-8' };
 const CSP = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-  "font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; form-action 'none'; base-uri 'self'; frame-ancestors 'none'";
+  "font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; form-action 'none'; base-uri 'self'; frame-ancestors 'self'";
 
 let key = null, until = 0, man = null, manAt = 0, loading = null;
 const media = new Map();                       // the last decrypted sound files, for range requests
